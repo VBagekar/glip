@@ -1,0 +1,21 @@
+# Raw PS1 CSV is 104.5 MB — exceeds GitHub's 100 MB and the hackathon's 50 MB
+# per-file limit. The gzipped version (PS1 dataset/*.csv.gz, ~16 MB) is committed
+# instead. Run:  gunzip -k "PS1 dataset/"*.csv.gz   to restore the raw file.
+PS1 dataset/*.csv
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+
+# Model weights / large artifacts (host externally, keep repo <50MB/file)
+*.pt
+*.pth
+*.onnx
+*.weights
+
+# OS / editor
+.DS_Store
+.ipynb_checkpoints/

@@ -98,7 +98,7 @@ Round 2 is the **Prototype Phase**. We pick **exactly one** of three problem sta
 
 **Safe but commoditized: PS3 (CV violations).** Easiest to build and most visually impressive, *but* the same traits make it the crowded default. Only choose it if we go **beyond stock CV** — a full automated-challan pipeline, Indian-context robustness (low light/rain/triple-riding), and evidence + analytics — so we're not "demo #21."
 
-> **Decision driver:** To stand out with BTP/Flipkart judges, lean **PS1**. The real tiebreaker between PS1 and PS2 is **which provided dataset is richer** — paste the dataset link and I'll inspect both before we lock it in.
+> **Decision — LOCKED: PS1.** Dataset inspection (see §5) settles the PS1-vs-PS2 tiebreaker decisively: PS1 ships **~298k** geo-tagged, timestamped, severity-sub-typed parking violations vs PS2's **~8k** noisier, breakdown-dominated events. PS1 is less crowded than PS3, directly addresses BTP's stated pain, and has by far the richer data for a winning hotspot-+-impact heatmap demo.
 
 ---
 
@@ -128,12 +128,24 @@ Image → Preprocess (denoise/CLAHE/deblur) → Vehicle & person detection
 
 ---
 
-## 5. Dataset
+## 5. Datasets (provided) — inspected
 
-- **PS1 / PS2:** Use **only** the HackerEarth-provided dataset (external data → disqualification). _Link is on the challenge page — paste the real URL and it'll be added here + committed._
-- **PS3:** Public datasets / pretrained weights are fine. Candidates: Roboflow helmet-detection sets, ANPR/Indian license-plate datasets, COCO-pretrained YOLO.
+Both provided datasets are committed to this repo and have been inspected. **The data strongly confirms PS1 as the pick** (see §3).
 
-> **TODO:** Add the actual dataset link/files once provided.
+### PS1 — `PS1 dataset/` (Police parking violations)
+- **~298,449 records** — every row is a parking-related violation in Bengaluru.
+- **Raw CSV is 104.5 MB** → stored **gzipped** as `*.csv.gz` (~16 MB) to fit GitHub's 100 MB and the hackathon's 50 MB per-file limits. The raw `.csv` is git-ignored.
+  - Restore with: `gunzip -k "PS1 dataset/"*.csv.gz`
+- **Key columns:** `latitude`, `longitude`, `location`, `vehicle_type`, `violation_type` (JSON array), `offence_code`, `created_datetime`, `closed_datetime`, `junction_name`, `police_station`, `center_code`, `validation_status`.
+- **Why it's a goldmine for PS1:** geo-tagged + timestamped + sub-typed violations. Sub-type counts include `PARKING IN A MAIN ROAD` (~24k), `PARKING ON FOOTPATH` (~3.8k), `NEAR BUSTOP/SCHOOL/HOSPITAL` (~2.4k), `NEAR ROAD CROSSING` (~1.7k), `NEAR TRAFFIC LIGHT/ZEBRA` (~0.5k) — these severity tiers are exactly what we need to **quantify congestion impact** and rank hotspots.
+
+### PS2 — `PS2 dataset/` (Astram event data)
+- **~8,204 records** — mostly `unplanned` events (~7,706) vs `planned` (~467); many `vehicle_breakdown` causes.
+- **Key columns:** `event_type`, `lat/long`, `start/end_datetime`, `event_cause`, `requires_road_closure`, `priority`, `corridor`, `zone`, `junction`, `police_station`.
+- **Note:** much smaller (~36× fewer rows than PS1), noisier (free-text/Kannada comments, NULLs), and dominated by breakdowns rather than the rallies/festivals/sports the brief describes → harder to build a strong event-impact forecaster + demo.
+
+### PS3
+- Idea/concept submission — public datasets/pretrained weights allowed (Roboflow helmet/ANPR, COCO-pretrained YOLO). No HackerEarth dataset required.
 
 ---
 
