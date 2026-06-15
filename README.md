@@ -84,23 +84,28 @@ Round 2 is the **Prototype Phase**. We pick **exactly one** of three problem sta
 
 ## 3. Recommendation — which one gives us the best shot at the finale
 
-**Top pick: PS3 (Computer Vision traffic-violation detection).**
+> **The crowding problem:** PS3 is the easiest, most demoable, no-dataset-lock option — which means **most teams (and every AI) will recommend and pick it.** A field full of near-identical YOLO helmet/plate demos raises the bar to stand out and risks judge fatigue. Picking the obvious option is competing in the most crowded lane.
 
-**Why PS3:**
-- **Most demoable.** Judges see bounding boxes, labels, OCR'd plates, annotated evidence — visually convincing in a live demo, which is exactly what the finale rewards.
-- **No dataset lock-in.** PS1/PS2 force us onto a single provided dataset (external = disqualification), which is risky if that dataset is weak/limited. PS3 lets us use mature **public datasets + pretrained models** (e.g. YOLO families, Roboflow helmet/ANPR sets), so we can ship a real prototype in ~5 days.
-- **Plays to our ML strength** (we cleared the ML round) and maps cleanly onto a known, well-tooled stack.
-- **Modular scope.** We can build a strong core (detect → classify → OCR → evidence) and add analytics if time allows.
+**Top pick: PS1 (Parking-induced congestion).**
 
-**Strong alternative: PS1 (Parking).** More concrete and "ops-ready," and the provided dataset removes data-sourcing work. Good if the provided dataset turns out to be rich (e.g., images/coordinates/time-series). Lower visual wow than PS3 but a tight, well-quantified heatmap can impress.
+**Why PS1:**
+- **Less crowded** than PS3, **more tractable** than PS2 — the strategic sweet spot for reaching top 10.
+- **Solves the judges' actual pain.** It's framed as an *operational challenge* with BTP's own words ("enforcement is patrol-based and reactive," "difficult to prioritize zones"). BTP/Flipkart jurors feel this problem.
+- **Clear differentiator most teams will skip:** don't just detect parked cars — **quantify their congestion impact** ("this spot causes X delay") and output a **prioritized enforcement heatmap**. That "where to send the tow truck first" map is the winning artifact.
+- Provided dataset removes data-sourcing/legitimacy risk.
 
-**Most ambitious / riskiest: PS2 (Event forecasting).** Highest real-world value but forecasting quality is bounded entirely by the provided dataset; if it's small or lacks event labels, the model under-delivers and it's hard to demo "live."
+**High risk / high reward: PS2 (Event forecasting).** Lowest competition, highest real-world value, but forecasting quality is fully bounded by the provided dataset and it's the hardest to demo *live*. Pick only if its dataset is rich (event labels + time-series).
 
-> **Decision driver:** If we want the safest path to a *wow* finale demo, **build PS3**. Only switch to PS1 if, after inspecting the provided dataset, it's clearly rich enough to carry a great parking-heatmap demo.
+**Safe but commoditized: PS3 (CV violations).** Easiest to build and most visually impressive, *but* the same traits make it the crowded default. Only choose it if we go **beyond stock CV** — a full automated-challan pipeline, Indian-context robustness (low light/rain/triple-riding), and evidence + analytics — so we're not "demo #21."
+
+> **Decision driver:** To stand out with BTP/Flipkart judges, lean **PS1**. The real tiebreaker between PS1 and PS2 is **which provided dataset is richer** — paste the dataset link and I'll inspect both before we lock it in.
 
 ---
 
-## 4. Suggested prototype plan for PS3 (so we can hit the ground running)
+## 4. Reference prototype plan — PS3 (kept for comparison)
+
+> Decision pending: if we go with **PS1/PS2** (current recommendation: PS1), a tailored plan will be added here once the provided dataset is inspected. The PS3 plan below stays as a fallback reference.
+
 
 **Stack:** Python · Ultralytics **YOLOv8/v11** (detection) · **EasyOCR/PaddleOCR** (plate OCR) · **OpenCV** (preprocessing/annotation) · **Streamlit/FastAPI** (demo UI) · SQLite (evidence store).
 
