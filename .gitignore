@@ -15,6 +15,9 @@ venv/
 *.pth
 *.onnx
 *.weights
+models/
+*.pkl
+feedback_log.json
 
 # OS / editor
 .DS_Store
