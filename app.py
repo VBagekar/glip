@@ -478,6 +478,14 @@ with tabs[1]:
         f'Unmet corridors: {len(rec_result["solution"]["unmet_demand"])}</p>',
         unsafe_allow_html=True
     )
+    st.markdown(
+        '<p class="mono" style="font-size: 0.62rem; color: #999;">'
+        'Allocation reflects current/recent demand (event volume x forecast severity x '
+        'closure rate). The validated forecast is event-level (closure AUC 0.78); closures '
+        'do not concentrate predictably by corridor month-to-month, so this is demand-based '
+        'staging, not a corridor hotspot prediction.</p>',
+        unsafe_allow_html=True
+    )
 
     st.markdown('<hr class="section-divider">', unsafe_allow_html=True)
     rec_data = pd.DataFrame([{'Corridor': r['corridor'], 'Officers': r['officers_deployed'],

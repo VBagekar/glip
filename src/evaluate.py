@@ -77,6 +77,30 @@ def temporal_evaluation(save_path='models/metrics.json'):
           f"(corridor-rate baseline {metrics['closure']['baseline_auc']}, "
           f"lift +{metrics['closure']['auc_lift_vs_baseline']})")
 
+    # --- Does the deployment PRIORITY (built from the past) match where closures
+    #     actually concentrate next month? Forward validation of the prescriptive side.
+    #     Rank corridors by model-predicted closure propensity on pre-April events,
+    #     correlate with each corridor's ACTUAL April closure rate. Not circular: the
+    #     signal is from train data, the outcome is the unseen holdout month.
+    from scipy.stats import spearmanr
+    train_prob = clf.predict_proba(Xtr)[:, 1]
+    sig = pd.Series(train_prob).groupby(corr_tr).mean()              # priority signal
+    apr = pd.Series(yte).groupby(corr_te).mean()                     # April actual rate
+    apr_n = pd.Series(yte).groupby(corr_te).size()
+    keep = [c for c in sig.index if c in apr.index and c != 'Non-corridor' and apr_n[c] >= 5]
+    if len(keep) >= 5:
+        rho, pval = spearmanr([sig[c] for c in keep], [apr[c] for c in keep])
+        metrics['recommendation'] = {
+            'priority_vs_actual_spearman': round(float(rho), 3),
+            'p_value': round(float(pval), 4),
+            'n_corridors': len(keep),
+            'note': 'Corridor deployment priority is built from pre-April data; this is '
+                    'its rank correlation with actual April closure concentration (forward test).',
+        }
+        print(f"  Deployment priority vs next-month closures: "
+              f"Spearman rho={metrics['recommendation']['priority_vs_actual_spearman']} "
+              f"(n={len(keep)} corridors)")
+
     # --- Resolution time (continuous congestion-impact proxy), reported in MINUTES ---
     yr = y['log_resolution']
     has_res = yr.notna().values

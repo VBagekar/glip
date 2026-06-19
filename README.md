@@ -107,7 +107,44 @@ overclaiming on the sparse planned-event subset.
 
 ---
 
-## 5. Round 2 context (rules & timeline)
+## 5. Limitations — where this is honestly lacking
+
+We'd rather state these than have a judge find them. Each is a consequence of what
+the dataset does (and does not) contain.
+
+1. **Validated value is event-level triage, not corridor pre-positioning.** The
+   closure forecast is strong at the *event* level (AUC 0.78), but closures do **not**
+   concentrate predictably by corridor month-to-month: ranking corridors by predicted
+   closure propensity from pre-April data has **~zero rank correlation** with actual
+   April closure concentration (Spearman ρ ≈ 0, p ≈ 0.98; see
+   `models/metrics.json → recommendation`). So the Deployment Map reflects *current/recent
+   demand allocation*, **not** a claim that next month's hotspots are corridor-predictable.
+
+2. **The prescriptive levels are rules, not validated optima.** Officer/barricade counts
+   come from a severity-band rule, and station *supply* is a proxy (≈5% of historical
+   event volume), since the data has no real officer rosters or deployment ground truth.
+   We can't yet prove the recommended levels are optimal — only that they scale with
+   forecast demand.
+
+3. **No traffic-state forecasting (no real impact units).** The data has no speed /
+   volume / delay / sensor signals, so "impact" = closure probability + clearance
+   minutes for a *reported* event. We cannot output "X km jam / Y min delay".
+
+4. **Clearance-time point estimate is unreliable** (temporal R² ≈ 0; heavy-tailed). We
+   mitigate by reporting a **conformally calibrated range** (80% interval, 83% coverage)
+   rather than a misleading single number — but the point value should not be trusted.
+
+5. **"Real-time" is replayed, not ingested.** The Live Feed streams the April holdout in
+   time order to prove the model scores events as they arrive; there is no live feed
+   integration or event-occurrence forecasting yet.
+
+6. **Sparse event signal & multilingual text unused in the live path.** Only ~191 true
+   event rows, and the Kannada/English `description` embeddings are implemented but off by
+   default (kept lightweight/offline). Turning them on is a future ablation.
+
+---
+
+## 6. Round 2 context (rules & timeline)
 
 | Item | Detail |
 |---|---|
@@ -130,7 +167,7 @@ overclaiming on the sparse planned-event subset.
 
 ---
 
-## 6. Roadmap
+## 7. Roadmap
 
 - [x] Data pipeline, XGBoost forecasts, quantile uncertainty
 - [x] Greedy resource optimizer + geographic diversion planner
@@ -145,7 +182,7 @@ overclaiming on the sparse planned-event subset.
 - [x] Submission package — see [`docs/submission/`](docs/submission/) (architecture
       one-pager, 3-min video script, live demo runbook)
 
-## 7. Demo app tabs
+## 8. Demo app tabs
 `Impact Prediction` (forecast + deployment order + SHAP) · `Deployment Map`
 (officers/barricades/diversion, offline) · `Diversion Plan` · `Live Feed`
 (real-time replay) · `Learning Loop` (drift monitor) · `Analytics`.
