@@ -1,157 +1,142 @@
-# Flipkart GRIDLOCK Hackathon 2.0 — Round 2 (Prototype Phase)
+# Flipkart GRIDLOCK 2.0 — Round 2 Prototype · PS2: Event-Driven Congestion
 
-> **Status:** ✅ Cleared Round 1 (ML Challenge) → Shortlisted for Round 2 (Prototype Phase)
-> **Theme:** *Solve. Traffic.* — AI-driven solutions for Bengaluru's traffic challenges
+> **Status:** Cleared Round 1 (ML Challenge) → Round 2 (Prototype Phase)
+> **Problem statement picked:** **PS2 — Event-Driven Congestion (Planned & Unplanned)**
+> **Theme:** *Solve. Traffic.* — AI for Bengaluru's traffic challenges
 > **Repo:** https://github.com/amgaikwad4588/Flipkart-hackethon-R2
+
+A forecasting + recommendation prototype that, for a traffic event, predicts its
+operational impact and outputs a concrete deployment plan: **how many officers,
+how many barricades, and what diversion** each corridor needs — plus a post-event
+learning loop so predictions improve over time.
 
 ---
 
-## 1. What this round is
+## 1. What we built
 
-Round 2 is the **Prototype Phase**. We pick **exactly one** of three problem statements and build a **working prototype** for it. This is a **virtual** round; jury members from **BTP (Bengaluru Traffic Police)** and **Flipkart** evaluate submissions.
+A modular pipeline (`Traffic Impact Intelligence Engine`) over the provided
+**Astram event dataset (~8,170 events, Jun 2023 – Apr 2024)**:
 
-### Key dates & rules
+```
+Event  ──▶  Feature engineering  ──▶  XGBoost forecasts        ──▶  Resource optimizer  ──▶  Deployment + diversion plan
+(real-time     (temporal, spatial,      • road-closure prob          (greedy station→            (officers, barricades,
+ or historic)   cause/corridor)         • clearance-time + range      corridor allocation)        10–25% diversion, routes)
+                                         • severity tier (corridor rule)
+                                                    │
+                                                    └──▶  Post-event feedback loop (predicted vs actual, online retrain on high-error cases)
+```
+
+**Component map**
+
+| Module | File | Role |
+|---|---|---|
+| Data loading & cleaning | `src/data_loader.py` | Parse, de-dupe, derive targets & temporal features |
+| Feature engineering | `src/features.py` | Temporal + spatial + cause/corridor encodings |
+| Forecast models | `src/train.py` | XGBoost: closure classifier, clearance-time regressor, quantile (10/50/90) uncertainty models |
+| Honest evaluation | `src/evaluate.py` | **Temporal holdout** (train past, test April 2024) → `models/metrics.json` |
+| Resource optimizer | `src/optimizer.py` | Greedy police-station → corridor officer/barricade allocation |
+| Diversion planner | `src/diversion.py` | Geographic adjacency, 10–25% safe diversion rate, alternate routes |
+| Post-event learning | `src/feedback.py` | Logs predicted vs actual, online retrain on high-error events |
+| Orchestration | `src/pipeline.py` | `EventImpactPipeline` — fit / predict / recommend / save / load |
+| Demo app | `app.py` | Streamlit UI: impact prediction, deployment, diversion, analytics |
+
+---
+
+## 2. Honest performance (temporal holdout)
+
+We validate the way a *forecasting* claim must be validated: **train on Jun 2023 –
+Mar 2024, test on 632 unseen April 2024 events.** Random k-fold inflates scores on
+this kind of data, so we don't report it as headline.
+
+| What we forecast | Metric | Value |
+|---|---|---|
+| **Road closure required?** | ROC-AUC | **0.78** |
+| **Clearance time** | Median abs. error | **42 min** |
+| **Clearance-time range** | 80% interval coverage | **73.5%** |
+
+> **On severity:** the `priority` (High/Low) tier is **not** something we forecast —
+> it is a deterministic **corridor-classification rule** in the source system
+> (corridor explains ~94% of the label; temporal AUC = 1.0). We encode it as a
+> feature for resource allocation and label it as such in the UI, rather than
+> claiming a near-perfect "prediction". The genuine forecasts are closure and
+> clearance time, and because clearance times are heavy-tailed we report a
+> **calibrated range** (which drives how many officers/barricades to stage), not a
+> false-precision point estimate.
+
+Regenerate metrics any time with `py -m src.evaluate`.
+
+---
+
+## 3. Run it
+
+Requires Python 3.10+.
+
+```bash
+pip install -r requirements.txt
+
+# 1) Train models + build optimizer/diversion artifacts (writes to models/)
+python -m src.pipeline
+
+# 2) Generate honest temporal-holdout metrics (writes models/metrics.json)
+python -m src.evaluate
+
+# 3) Launch the demo
+streamlit run app.py
+```
+
+`models/` artifacts and the raw dataset stay local (git-ignored to respect the
+50 MB/file limit); steps 1–2 regenerate them from the committed dataset. The demo
+runs fully offline — no external APIs — so it is finale-ready on a laptop.
+
+---
+
+## 4. How this answers PS2
+
+| PS2 asks for… | Our answer |
+|---|---|
+| Forecast event-related traffic impact | XGBoost closure + clearance-time forecasts with calibrated uncertainty |
+| Recommend manpower & barricading | Greedy station→corridor optimizer → officers + barricades per corridor |
+| Recommend diversion plans | Diversion planner: 10–25% safe rate, ranked alternate routes by residual capacity |
+| Learn post-event | Feedback loop logs predicted vs actual and retrains on high-error events |
+| Use real-time data | Same model scores a live incoming event in <100 ms (prototype simulates the feed) |
+
+**Data honesty:** the dataset is dominated by vehicle breakdowns (~60%); true
+"events" (public_event/procession/VIP/protest) are ~191 rows. We treat breakdowns
+as the *unplanned* event class and surface this limitation openly rather than
+overclaiming on the sparse planned-event subset.
+
+---
+
+## 5. Round 2 context (rules & timeline)
 
 | Item | Detail |
 |---|---|
-| Submission window | **June 15, 2026, 10:00 PM IST → June 21, 2026, 11:59 PM IST** |
-| Today | June 16, 2026 (~5 days left) |
-| Themes we may pick | **Only 1 of 3** |
+| Submission window | June 15, 2026 10:00 PM IST → June 21, 2026 11:59 PM IST |
+| Round type | Virtual prototype; jury from BTP (Bengaluru Traffic Police) + Flipkart |
+| Pick | Exactly **1 of 3** problem statements → **PS2** |
+| Dataset rule | Must use **only** the HackerEarth-provided dataset (external data → disqualification) |
 | File size limit | Each uploaded file **< 50 MB** |
-| Dataset rule (PS1 & PS2) | **Must use ONLY the HackerEarth-provided dataset.** External datasets → **disqualification** |
-| Dataset rule (PS3) | Idea/concept submission — flexible, public/pretrained data allowed |
-| Device | Laptop/desktop only (no mobile) |
-| Resubmission | Allowed any number of times before window closes |
+| Finale | Top 10 teams → onsite demo **July 3, 2026, Flipkart HQ Bengaluru** (in person, working prototype) |
+| Prize pool | ₹5,00,000 (1st ₹2,25,000 · 2nd ₹1,75,000 · 3rd ₹1,00,000) |
 
-### Prizes & what's next
+### The three problem statements (for reference)
+- **PS1 — Parking-induced congestion:** hotspot detection + congestion-impact ranking from ~298k parking-violation records.
+- **PS2 — Event-driven congestion (chosen):** forecast event impact; recommend manpower, barricading, diversion; learn post-event.
+- **PS3 — Traffic-violation detection (CV):** idea/concept; helmet/seatbelt/plate-OCR pipeline on public data.
 
-- Prize pool **₹5,00,000** → 1st ₹2,25,000 · 2nd ₹1,75,000 · 3rd ₹1,00,000
-- After the Prototype Phase, **Top 10 teams** are invited to the **onsite finale on July 3, 2026 at Flipkart HQ, Bengaluru**, to demo a **working prototype** in person.
-- **Must attend in person** to be eligible for prizes.
-
-> ⚠️ **Strategic implication:** Even though PS3 only *asks* for an idea, to win we must reach the finale and **demo a working prototype**. So whatever we pick, we should build something runnable and demoable — not just slides.
-
----
-
-## 2. The three problem statements (what each actually means)
-
-### PS1 — Poor Visibility on Parking-Induced Congestion
-**Type:** Operational challenge · **Dataset provided** (mandatory)
-
-**The real-world problem:** Illegal on-street parking and spillover parking near commercial areas, metro stations, and event venues block lanes and intersections. Enforcement today is **patrol-based and reactive** — there's no heatmap of where violations actually hurt traffic, so police can't prioritize where to send limited staff.
-
-**What we'd build:** An *AI parking-intelligence* system that:
-- Detects **illegal-parking hotspots** from the data.
-- **Quantifies the congestion impact** of each hotspot (i.e., not just "cars are parked here" but "this parking is causing X delay").
-- Produces a **prioritized heatmap / ranking** so enforcement can target the worst zones.
-
-**In plain terms:** Turn raw parking data into a "where should we send the tow truck *first*" map.
+### Datasets (provided, committed)
+- **PS2 — `PS2 dataset/`** (Astram event data): ~8,204 raw rows; `event_type`, lat/long, `start/end_datetime`, `event_cause`, `requires_road_closure`, `priority`, `corridor`, `zone`, `junction`, `police_station`, free-text `description` (English/Kannada).
+- **PS1 — `PS1 dataset/`** (parking violations, ~298k rows): retained in repo for reference; not used by this prototype.
 
 ---
 
-### PS2 — Event-Driven Congestion (Planned & Unplanned)
-**Type:** Operational challenge · **Dataset provided** (mandatory)
+## 6. Roadmap
 
-**The real-world problem:** Rallies, festivals, sports events, construction, and sudden gatherings cause localized traffic breakdowns. Impact isn't forecast in advance, manpower deployment is "gut-feel," and there's no learning loop after the event.
-
-**What we'd build:** A **forecasting + recommendation** system that:
-- Uses historical + real-time data to **predict event-related traffic impact** before/while it happens.
-- **Recommends optimal manpower, barricading, and diversion plans.**
-- Ideally **learns post-event** (was the prediction right? improve next time).
-
-**In plain terms:** "An event is happening here Saturday — expect this congestion, deploy these many officers, divert traffic this way."
-
----
-
-### PS3 — Automated Traffic-Violation Detection & Classification (Computer Vision)
-**Type:** Idea / concept submission · **No mandated dataset** (public/pretrained allowed)
-
-**The real-world problem:** Surveillance cameras generate huge image volumes. Manually reviewing them for violations is slow, costly, and inconsistent. A CV system can auto-analyze photographic evidence.
-
-**What it must do (task list from the brief):**
-1. **Image preprocessing** — enhance quality; handle low light, rain, shadows, motion blur.
-2. **Detection** — vehicles, riders, drivers, pedestrians; classify vehicle types.
-3. **Violation detection** — helmet non-compliance, seatbelt non-compliance, triple riding, wrong-side driving, stop-line violation, red-light violation, illegal parking.
-4. **Violation classification** — assign class + confidence score.
-5. **License plate recognition** — detect plate + **OCR** the registration number.
-6. **Evidence generation** — annotated images + violation metadata/timestamps.
-7. **Analytics & reporting** — stats, trends, searchable records, summaries.
-8. **Evaluation** — Accuracy, Precision, Recall, F1, **mAP**, plus efficiency/scalability.
-
-**In plain terms:** Feed a traffic photo → system boxes the offenders, says *what* they did wrong, reads the number plate, and files an evidence report.
-
----
-
-## 3. Recommendation — which one gives us the best shot at the finale
-
-> **The crowding problem:** PS3 is the easiest, most demoable, no-dataset-lock option — which means **most teams (and every AI) will recommend and pick it.** A field full of near-identical YOLO helmet/plate demos raises the bar to stand out and risks judge fatigue. Picking the obvious option is competing in the most crowded lane.
-
-**Top pick: PS1 (Parking-induced congestion).**
-
-**Why PS1:**
-- **Less crowded** than PS3, **more tractable** than PS2 — the strategic sweet spot for reaching top 10.
-- **Solves the judges' actual pain.** It's framed as an *operational challenge* with BTP's own words ("enforcement is patrol-based and reactive," "difficult to prioritize zones"). BTP/Flipkart jurors feel this problem.
-- **Clear differentiator most teams will skip:** don't just detect parked cars — **quantify their congestion impact** ("this spot causes X delay") and output a **prioritized enforcement heatmap**. That "where to send the tow truck first" map is the winning artifact.
-- Provided dataset removes data-sourcing/legitimacy risk.
-
-**High risk / high reward: PS2 (Event forecasting).** Lowest competition, highest real-world value, but forecasting quality is fully bounded by the provided dataset and it's the hardest to demo *live*. Pick only if its dataset is rich (event labels + time-series).
-
-**Safe but commoditized: PS3 (CV violations).** Easiest to build and most visually impressive, *but* the same traits make it the crowded default. Only choose it if we go **beyond stock CV** — a full automated-challan pipeline, Indian-context robustness (low light/rain/triple-riding), and evidence + analytics — so we're not "demo #21."
-
-> **Decision — LOCKED: PS1.** Dataset inspection (see §5) settles the PS1-vs-PS2 tiebreaker decisively: PS1 ships **~298k** geo-tagged, timestamped, severity-sub-typed parking violations vs PS2's **~8k** noisier, breakdown-dominated events. PS1 is less crowded than PS3, directly addresses BTP's stated pain, and has by far the richer data for a winning hotspot-+-impact heatmap demo.
-
----
-
-## 4. Reference prototype plan — PS3 (kept for comparison)
-
-> Decision pending: if we go with **PS1/PS2** (current recommendation: PS1), a tailored plan will be added here once the provided dataset is inspected. The PS3 plan below stays as a fallback reference.
-
-
-**Stack:** Python · Ultralytics **YOLOv8/v11** (detection) · **EasyOCR/PaddleOCR** (plate OCR) · **OpenCV** (preprocessing/annotation) · **Streamlit/FastAPI** (demo UI) · SQLite (evidence store).
-
-**Pipeline:**
-```
-Image → Preprocess (denoise/CLAHE/deblur) → Vehicle & person detection
-      → Violation logic (helmet/seatbelt/triple-ride/wrong-side/stop-line/red-light/parking)
-      → License-plate detect + OCR → Annotated evidence + metadata (SQLite)
-      → Analytics dashboard (counts, trends, search)
-```
-
-**5-day cut:**
-- **Day 1:** Repo scaffold, env, gather public datasets, baseline YOLO detection.
-- **Day 2:** Helmet + triple-riding + plate detection working on samples.
-- **Day 3:** OCR + annotated evidence generation + metadata store.
-- **Day 4:** Streamlit demo UI + analytics/reporting + metrics (P/R/F1/mAP).
-- **Day 5:** Polish, edge-case handling (low light/rain), write-up, record demo video, submit.
-
-**Deliverables to submit:** working code repo, demo video, concept note/architecture doc, sample annotated outputs, metrics table. (Keep each upload **< 50 MB** — host model weights/large videos externally and link.)
-
----
-
-## 5. Datasets (provided) — inspected
-
-Both provided datasets are committed to this repo and have been inspected. **The data strongly confirms PS1 as the pick** (see §3).
-
-### PS1 — `PS1 dataset/` (Police parking violations)
-- **~298,449 records** — every row is a parking-related violation in Bengaluru.
-- **Raw CSV is 104.5 MB** → stored **gzipped** as `*.csv.gz` (~16 MB) to fit GitHub's 100 MB and the hackathon's 50 MB per-file limits. The raw `.csv` is git-ignored.
-  - Restore with: `gunzip -k "PS1 dataset/"*.csv.gz`
-- **Key columns:** `latitude`, `longitude`, `location`, `vehicle_type`, `violation_type` (JSON array), `offence_code`, `created_datetime`, `closed_datetime`, `junction_name`, `police_station`, `center_code`, `validation_status`.
-- **Why it's a goldmine for PS1:** geo-tagged + timestamped + sub-typed violations. Sub-type counts include `PARKING IN A MAIN ROAD` (~24k), `PARKING ON FOOTPATH` (~3.8k), `NEAR BUSTOP/SCHOOL/HOSPITAL` (~2.4k), `NEAR ROAD CROSSING` (~1.7k), `NEAR TRAFFIC LIGHT/ZEBRA` (~0.5k) — these severity tiers are exactly what we need to **quantify congestion impact** and rank hotspots.
-
-### PS2 — `PS2 dataset/` (Astram event data)
-- **~8,204 records** — mostly `unplanned` events (~7,706) vs `planned` (~467); many `vehicle_breakdown` causes.
-- **Key columns:** `event_type`, `lat/long`, `start/end_datetime`, `event_cause`, `requires_road_closure`, `priority`, `corridor`, `zone`, `junction`, `police_station`.
-- **Note:** much smaller (~36× fewer rows than PS1), noisier (free-text/Kannada comments, NULLs), and dominated by breakdowns rather than the rallies/festivals/sports the brief describes → harder to build a strong event-impact forecaster + demo.
-
-### PS3
-- Idea/concept submission — public datasets/pretrained weights allowed (Roboflow helmet/ANPR, COCO-pretrained YOLO). No HackerEarth dataset required.
-
----
-
-## 6. Open questions for the team
-1. Which problem statement are we committing to? (Recommendation: **PS3**.)
-2. Do we have the actual **dataset URL** from the HackerEarth challenge page?
-3. Who owns model, UI, and the write-up/demo video?
-</content>
-</invoke>
+- [x] Data pipeline, XGBoost forecasts, quantile uncertainty
+- [x] Greedy resource optimizer + geographic diversion planner
+- [x] Post-event feedback / online-learning module
+- [x] Streamlit demo (prediction, deployment, diversion, analytics)
+- [x] Temporal-holdout evaluation with honest metrics
+- [ ] Live event-feed simulation (real-time demo)
+- [ ] Map-centric deployment view (officers/barricades/routes overlay)
+- [ ] 3-min demo video + one-page architecture doc

@@ -6,7 +6,6 @@ from sklearn.metrics import (accuracy_score, precision_score, recall_score, f1_s
                              roc_auc_score, mean_absolute_error, r2_score, confusion_matrix,
                              classification_report)
 from sklearn.calibration import CalibratedClassifierCV
-import shap
 import os, json, joblib
 
 class ImpactPredictor:
@@ -203,6 +202,7 @@ class ImpactPredictor:
         if task not in self.models:
             print(f'Model for {task} not found')
             return None
+        import shap
         explainer = shap.TreeExplainer(self.models[task])
         shap_values = explainer.shap_values(X)
         return shap_values, explainer

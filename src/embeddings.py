@@ -1,14 +1,14 @@
 import numpy as np
 import pandas as pd
-from sentence_transformers import SentenceTransformer
 import os, joblib
 
 class TextEmbedder:
     def __init__(self, model_name='all-MiniLM-L6-v2'):
         self.model_name = model_name
         self.model = None
-        
+
     def load_model(self):
+        from sentence_transformers import SentenceTransformer
         print(f'Loading embedding model: {self.model_name}')
         self.model = SentenceTransformer(self.model_name)
         print(f'  Model dimension: {self.model.get_sentence_embedding_dimension()}')

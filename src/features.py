@@ -1,7 +1,6 @@
 import pandas as pd
 import numpy as np
 from sklearn.preprocessing import LabelEncoder, StandardScaler
-from category_encoders import TargetEncoder
 import warnings
 
 CAT_FEATURES = ['event_cause', 'event_type', 'corridor', 'time_slot',

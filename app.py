@@ -137,8 +137,18 @@ def load_dataset():
     df = clean_data(df)
     return df
 
+@st.cache_data
+def load_metrics():
+    import json
+    path = os.path.join('models', 'metrics.json')
+    if os.path.exists(path):
+        with open(path) as f:
+            return json.load(f)
+    return None
+
 pipe = load_pipeline()
 df = load_dataset()
+metrics = load_metrics()
 
 st.title('Event-Driven Traffic Impact')
 st.markdown(
@@ -168,17 +178,32 @@ description = sidebar_col.text_area('Description',
 sidebar_col.markdown('<hr class="section-divider">', unsafe_allow_html=True)
 sidebar_col.markdown(
     '<p style="font-family: Courier New, Courier, monospace; font-size: 0.7rem; '
-    'letter-spacing: 0.1em; color: #666; margin-bottom: 0.5rem;">MODEL PERFORMANCE</p>',
+    'letter-spacing: 0.1em; color: #666; margin-bottom: 0.5rem;">FORECAST PERFORMANCE</p>',
     unsafe_allow_html=True
 )
-sidebar_col.metric('Priority AUC', '0.999')
-sidebar_col.metric('Closure AUC', '0.759')
-sidebar_col.metric('Resolution MAE', '0.85 log-min')
-sidebar_col.markdown(
-    '<p style="font-family: Courier New, Courier, monospace; font-size: 0.65rem; color: #999;">'
-    'Trained on 8,170 historical event records</p>',
-    unsafe_allow_html=True
-)
+if metrics:
+    cl = metrics['closure']
+    rs = metrics['resolution']
+    sidebar_col.metric('Closure AUC', f"{cl['auc']:.2f}",
+                       help='Road-closure forecast, ROC-AUC on held-out future events')
+    sidebar_col.metric('Resolution Median Err', f"{rs['median_ae_min']:.0f} min",
+                       help='Median absolute error of clearance-time estimate')
+    sidebar_col.metric('80% Interval Coverage', f"{rs['interval_coverage_80']*100:.0f}%",
+                       help='Share of actual clearance times that fell inside the predicted 10-90% range')
+    sidebar_col.markdown(
+        '<p style="font-family: Courier New, Courier, monospace; font-size: 0.62rem; color: #999; '
+        'margin-top: 0.4rem;">'
+        f"Temporal holdout: trained on {metrics['train_period']}, validated on "
+        f"{metrics['n_test']} unseen {metrics['test_period']} events. "
+        'Severity tier is a corridor-classification rule (encoded, not forecast).</p>',
+        unsafe_allow_html=True
+    )
+else:
+    sidebar_col.markdown(
+        '<p style="font-family: Courier New, Courier, monospace; font-size: 0.65rem; color: #999;">'
+        'Run <span class="mono">py -m src.evaluate</span> to generate temporal metrics.</p>',
+        unsafe_allow_html=True
+    )
 
 tabs = st.tabs(['Impact Prediction', 'Resource Deployment', 'Diversion Plan', 'Analytics'])
 
@@ -250,6 +275,12 @@ with tabs[0]:
             f'<span class="{badge_class}">{severity_label}</span> '
             f'<span class="mono" style="color: #666; font-size: 0.8rem;">'
             f'Probability: {pred["severity_probability"]*100:.1f}%</span>',
+            unsafe_allow_html=True
+        )
+        st.markdown(
+            '<p style="font-family: Courier New, Courier, monospace; font-size: 0.62rem; '
+            'color: #999; margin-top: 0.2rem;">Severity tier follows BTP corridor '
+            'classification; closure and clearance time below are the forecast outputs.</p>',
             unsafe_allow_html=True
         )
 
