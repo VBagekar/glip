@@ -198,6 +198,21 @@ class ImpactPredictor:
             preds['uncertainty_width'] = preds['resolution_min_upper'] - preds['resolution_min_lower']
         return preds
     
+    def contributions(self, X, task='closure', top_k=6):
+        """Per-prediction feature attributions via XGBoost's built-in SHAP
+        contributions (pred_contribs) — no external shap dependency. Returns the
+        top_k features pushing this single prediction up or down, signed."""
+        if task not in self.models:
+            return []
+        import xgboost as _xgb
+        booster = self.models[task].get_booster()
+        dm = _xgb.DMatrix(X, feature_names=list(X.columns))
+        contribs = booster.predict(dm, pred_contribs=True)[0]  # last entry = bias
+        names = list(X.columns)
+        pairs = [(names[i], float(contribs[i])) for i in range(len(names))]
+        pairs.sort(key=lambda p: -abs(p[1]))
+        return pairs[:top_k]
+
     def explain(self, X, task='priority'):
         if task not in self.models:
             print(f'Model for {task} not found')

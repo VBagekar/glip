@@ -88,27 +88,35 @@ class EventImpactPipeline:
         print('\n=== Pipeline Fit Complete ===')
         return results
     
-    def predict_event(self, event_data):
-        if not self.fitted:
-            raise ValueError('Not fitted yet')
-        
+    def _features_for(self, event_data):
+        """Build the model-ready feature matrix for one or more events."""
         if isinstance(event_data, dict):
             event_data = pd.DataFrame([event_data])
-        
         event_data = clean_data(event_data)
-        
         fe = engineer_features(event_data, fit_encoders=False, encoders=self.encoders)
         X = fe['X']
-        
         if self.use_embeddings and self.embedder and self.embedder.model:
             emb = self.embedder.add_embeddings_to_features(event_data)
             X = pd.concat([X, emb], axis=1)
-        
         for col in self.predictor.feature_names:
             if col not in X.columns:
                 X[col] = 0
-        X = X[self.predictor.feature_names]
-        
+        return X[self.predictor.feature_names]
+
+    def explain_event(self, event_data, task='closure', top_k=6):
+        """Top signed feature attributions for a single event's forecast."""
+        if not self.fitted:
+            raise ValueError('Not fitted yet')
+        return self.predictor.contributions(self._features_for(event_data), task=task, top_k=top_k)
+
+    def predict_event(self, event_data):
+        if not self.fitted:
+            raise ValueError('Not fitted yet')
+
+        if isinstance(event_data, dict):
+            event_data = pd.DataFrame([event_data])
+
+        X = self._features_for(event_data)
         preds = self.predictor.predict(X)
         
         result = {

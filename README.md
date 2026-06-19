@@ -137,6 +137,15 @@ overclaiming on the sparse planned-event subset.
 - [x] Post-event feedback / online-learning module
 - [x] Streamlit demo (prediction, deployment, diversion, analytics)
 - [x] Temporal-holdout evaluation with honest metrics
-- [ ] Live event-feed simulation (real-time demo)
-- [ ] Map-centric deployment view (officers/barricades/routes overlay)
-- [ ] 3-min demo video + one-page architecture doc
+- [x] Conformal interval calibration + value baseline + per-prediction SHAP "why"
+- [x] Live event-feed simulation (replays April holdout in time order)
+- [x] Map-centric deployment view, offline-safe (no internet tiles)
+- [x] One-click printable deployment order + scenario presets
+- [x] Post-event learning loop surfaced (rolling drift monitor + retrain check)
+- [x] Submission package — see [`docs/submission/`](docs/submission/) (architecture
+      one-pager, 3-min video script, live demo runbook)
+
+## 7. Demo app tabs
+`Impact Prediction` (forecast + deployment order + SHAP) · `Deployment Map`
+(officers/barricades/diversion, offline) · `Diversion Plan` · `Live Feed`
+(real-time replay) · `Learning Loop` (drift monitor) · `Analytics`.

@@ -14,6 +14,19 @@ TARGETS = {
     'log_resolution': 'log_resolution'
 }
 
+def _safe_transform(le, series):
+    """LabelEncoder.transform that tolerates unseen categories at inference.
+
+    A live event can carry a corridor / station / cause the encoder never saw.
+    Map any such value to a known fallback ('Unknown' if present, else class 0)
+    instead of raising, so prediction never crashes on real-world input.
+    """
+    classes = set(le.classes_)
+    fallback = 'Unknown' if 'Unknown' in classes else le.classes_[0]
+    vals = series.astype(str).where(series.astype(str).isin(classes), fallback)
+    return le.transform(vals)
+
+
 def engineer_features(df, fit_encoders=True, encoders=None):
     df = df.copy()
     
@@ -75,19 +88,14 @@ def engineer_features(df, fit_encoders=True, encoders=None):
     
     for col in CAT_FEATURES:
         if fit_encoders:
-            if df[col].nunique() <= 100:
-                le = LabelEncoder()
-                encoded = le.fit_transform(df[col].astype(str))
-                new_encoders[f'{col}_le'] = le
-            else:
-                le = LabelEncoder()
-                encoded = le.fit_transform(df[col].astype(str))
-                new_encoders[f'{col}_le'] = le
+            le = LabelEncoder()
+            encoded = le.fit_transform(df[col].astype(str))
+            new_encoders[f'{col}_le'] = le
         else:
             le = encoders[f'{col}_le']
-            encoded = le.transform(df[col].astype(str))
+            encoded = _safe_transform(le, df[col])
         cat_dfs.append(pd.Series(encoded, name=col, index=df.index))
-    
+
     # Additional grouped features
     for col in ['cause_group', 'corridor_group']:
         if fit_encoders:
@@ -96,7 +104,7 @@ def engineer_features(df, fit_encoders=True, encoders=None):
             new_encoders[f'{col}_le'] = le
         else:
             le = encoders[f'{col}_le']
-            encoded = le.transform(df[col].astype(str))
+            encoded = _safe_transform(le, df[col])
         cat_dfs.append(pd.Series(encoded, name=col, index=df.index))
     
     X_cat = pd.concat(cat_dfs, axis=1)
